@@ -30,6 +30,7 @@
 #include "keccak/segmented.hpp"
 #include "qs_bit.hpp"
 #include "voleith.hpp"
+#include "witness_prg.hpp"
 
 #include "constants.hpp"   // from faest-arch-opt
 #include "hash.hpp"        // from faest-arch-opt
@@ -101,17 +102,20 @@ static_assert(faest::is_owf_with_witness_bits_check(OWF_ACT_ISSUE));
 static_assert(!faest::is_owf_with_aes_ecb(OWF_ACT_ISSUE));
 static_assert(!faest::is_owf_with_aes_em(OWF_ACT_ISSUE));
 
+// Commit to the witness directly rather than deriving it from a short key with a PRG (see
+// "Derived witnesses" in voleith.hpp and witness_prg.hpp).
+using IssueWitnessPrg = vole_mole::detail::NoPrg;
+
 } // namespace vole_mole::act::detail
 
 // Must be declared outside of our namespace, since it specializes a template of faest-arch-opt.
+// The witness starts with the opening of the commitment, which the Client never reveals, so the
+// CRT VOLE masks may reuse it (REUSE_CRT_WITNESS).
 template <>
-struct faest::OWF_CONSTANTS<faest::secpar::s128, vole_mole::act::detail::OWF_ACT_ISSUE> {
-    constexpr static size_t WITNESS_BITS = vole_mole::act::detail::ISSUE_WITNESS_BITS;
-    constexpr static size_t QS_DEGREE = vole_mole::act::detail::ISSUE_QS_DEGREE;
-    // The witness starts with the opening of the commitment, which the Client never reveals.
-    constexpr static bool REUSE_CRT_WITNESS = true;
-    constexpr static bool valid = true;
-};
+struct faest::OWF_CONSTANTS<faest::secpar::s128, vole_mole::act::detail::OWF_ACT_ISSUE>
+    : vole_mole::detail::RelationConstants<vole_mole::act::detail::ISSUE_WITNESS_BITS,
+                                           vole_mole::act::detail::ISSUE_QS_DEGREE,
+                                           vole_mole::act::detail::IssueWitnessPrg, true> {};
 
 namespace vole_mole::act::detail {
 
@@ -151,6 +155,9 @@ struct IssueRelation {
     static constexpr size_t WITNESS_PREFIX_BYTES = ISSUE_WITNESS_BYTES;
 
     static constexpr std::span<const uint8_t> DST = ACT_ISSUE_PROOF_DST;
+
+    // The public map of the witness PRG, if the witness is derived.
+    static constexpr std::span<const uint8_t> WITNESS_PRG_DST = ACT_ISSUE_PRG_DST;
 
     static void hash_instance(faest::hash_state& hasher, const instance& x) {
         hasher.update(x.c);

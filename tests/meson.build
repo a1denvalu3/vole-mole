@@ -15,11 +15,13 @@ if get_option('tests')
     ['ihat', 'ihat/test_ihat.cpp'],
     ['unbound-ihat', 'ihat/test_unbound_ihat.cpp'],
     ['keccak', 'keccak/test_keccak.cpp'],
+    ['mq', 'mq/test_mq.cpp'],
     ['pomfrit', 'pomfrit/test_pomfrit.cpp'],
     ['poly2d', 'poly2d/test_poly2d.cpp'],
     ['random', 'random/test_random.cpp'],
     ['uov', 'uov/test_uov.cpp'],
     ['voleith', 'voleith/test_voleith.cpp'],
+    ['voleith-derived', 'voleith/test_derived_witness.cpp'],
   ]
 
   # Test data files (e.g., known answers) are read from the source tree; see `data_path` in
@@ -54,6 +56,7 @@ if get_option('benchmarks')
   benchmarks = [
     ['act', 'act/bench_act.cpp'],
     ['ihat', 'ihat/bench_ihat.cpp'],
+    ['mq', 'mq/bench_mq.cpp'],
     ['pomfrit', 'pomfrit/bench_pomfrit.cpp'],
     ['uov', 'uov/bench_uov.cpp'],
   ]

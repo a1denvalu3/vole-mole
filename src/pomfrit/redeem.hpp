@@ -23,6 +23,7 @@
 #include "uov/circuit.hpp"
 #include "uov/public_key.hpp"
 #include "voleith.hpp"
+#include "witness_prg.hpp"
 
 #include "constants.hpp"   // from faest-arch-opt
 #include "faest_sig.hpp"   // from faest-arch-opt
@@ -56,14 +57,17 @@ static_assert(faest::is_owf_with_witness_bits_check(OWF_REDEEM));
 static_assert(!faest::is_owf_with_aes_ecb(OWF_REDEEM));
 static_assert(!faest::is_owf_with_aes_em(OWF_REDEEM));
 
+// Commit to the witness directly rather than deriving it from a short key with a PRG (see
+// "Derived witnesses" in voleith.hpp and witness_prg.hpp).
+using RedeemWitnessPrg = vole_mole::detail::NoPrg;
+
 } // namespace vole_mole::pomfrit::detail
 
 template <>
-struct faest::OWF_CONSTANTS<faest::secpar::s128, vole_mole::pomfrit::detail::OWF_REDEEM> {
-    constexpr static size_t WITNESS_BITS = vole_mole::pomfrit::detail::REDEEM_WITNESS_BITS;
-    constexpr static size_t QS_DEGREE = vole_mole::pomfrit::detail::REDEEM_QS_DEGREE;
-    constexpr static bool valid = true;
-};
+struct faest::OWF_CONSTANTS<faest::secpar::s128, vole_mole::pomfrit::detail::OWF_REDEEM>
+    : vole_mole::detail::RelationConstants<vole_mole::pomfrit::detail::REDEEM_WITNESS_BITS,
+                                           vole_mole::pomfrit::detail::REDEEM_QS_DEGREE,
+                                           vole_mole::pomfrit::detail::RedeemWitnessPrg, false> {};
 
 namespace vole_mole::pomfrit::detail {
 
@@ -88,8 +92,10 @@ static_assert(RedeemParams::use_v3_hash_inputs == EM128F::use_v3_hash_inputs);
 static_assert(RedeemParams::use_grinding == EM128F::use_grinding);
 // The witness begins with the target mask (r), which the issuer can derive once it knows the target
 // (h). Reusing the witness VOLEs for the CRT masks would allow the attacker to link the
-// presentation to issuance.
-static_assert(!RedeemParams::CONSTS::REUSE_CRT_WITNESS && EM128F::CONSTS::REUSE_CRT_WITNESS);
+// presentation to issuance. (A derived witness may reuse them: the VOLE witness is then the key K,
+// which the issuer can't derive without the Client's seed.)
+static_assert(RedeemParams::CONSTS::REUSE_CRT_WITNESS == derives_witness<RedeemWitnessPrg> &&
+              EM128F::CONSTS::REUSE_CRT_WITNESS);
 } // namespace check
 
 struct RedeemRelation {
@@ -108,6 +114,9 @@ struct RedeemRelation {
     static_assert(WIT_OFF_R == 0 && WIT_OFF_S == WITNESS_PREFIX_BYTES);
 
     static constexpr std::span<const uint8_t> DST = POMFRIT_PROOF_DST;
+
+    // The public map of the witness PRG, if the witness is derived.
+    static constexpr std::span<const uint8_t> WITNESS_PRG_DST = POMFRIT_PRG_DST;
 
     static void hash_instance(faest::hash_state& hasher, const instance& x) {
         hasher.update(uov::detail::PublicKeyAccess::digest(*x.pk));
