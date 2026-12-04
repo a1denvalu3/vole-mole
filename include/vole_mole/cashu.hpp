@@ -1,4 +1,4 @@
-// Cashu NUT-XX hybrid post-quantum blind signatures built on UOV (NIST Round 3 ov-Ip-pkc),
+// Cashu NUT-501 hybrid post-quantum blind signatures built on UOV (NIST Round 3 ov-Ip-pkc),
 // Keccak-p[800, 12], and FAEST-EM-128s v3 VOLE-in-the-Head proofs with multi-note aggregation.
 
 #ifndef VOLE_MOLE_CASHU_HPP

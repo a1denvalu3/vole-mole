@@ -1,4 +1,4 @@
-/* C ABI wrapper for Cashu NUT-XX hybrid post-quantum blind signatures. */
+/* C ABI wrapper for Cashu NUT-501 hybrid post-quantum blind signatures. */
 
 #ifndef VOLE_MOLE_CASHU_C_H
 #define VOLE_MOLE_CASHU_C_H

@@ -1,4 +1,4 @@
-// Unit tests for the Cashu NUT-XX module (C++ API and C ABI).
+// Unit tests for the Cashu NUT-501 module (C++ API and C ABI).
 
 #include "vole_mole/cashu.hpp"
 #include "vole_mole/cashu_c.h"

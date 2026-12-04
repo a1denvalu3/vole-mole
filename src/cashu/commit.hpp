@@ -1,4 +1,4 @@
-// Cashu NUT-XX Keccak-p[800, 12] commitment and signing-target layouts.
+// Cashu NUT-501 Keccak-p[800, 12] commitment and signing-target layouts.
 
 #ifndef VOLE_MOLE_CASHU_COMMIT_HPP
 #define VOLE_MOLE_CASHU_COMMIT_HPP

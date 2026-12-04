@@ -1,4 +1,4 @@
-// End-to-end Cashu NUT-XX example: single-note and aggregated multi-note blinding,
+// End-to-end Cashu NUT-501 example: single-note and aggregated multi-note blinding,
 // mint signing, client-side UOV verification, VOLE-in-the-Head proving, and public verification.
 
 #include <vole_mole/cashu.hpp>
@@ -81,7 +81,7 @@ int main() {
             return EXIT_FAILURE;
         }
 
-        std::cout << "Cashu NUT-XX k=" << k << ": proof=" << proof.size() << " B"
+        std::cout << "Cashu NUT-501 k=" << k << ": proof=" << proof.size() << " B"
                   << ", prove=" << ms(t0, t1) << " ms"
                   << ", verify=" << ms(t1, t2) << " ms"
                   << " (OK + negative checks passed)\n";

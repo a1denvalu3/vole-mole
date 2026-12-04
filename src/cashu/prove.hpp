@@ -1,4 +1,4 @@
-// QuickSilver constraints and FAEST-EM-128s v3 VOLE-in-the-Head relation for Cashu NUT-XX.
+// QuickSilver constraints and FAEST-EM-128s v3 VOLE-in-the-Head relation for Cashu NUT-501.
 //
 // Proves for an ordered batch of K notes (1 <= K <= MAX_BATCH_NOTES):
 //   Instance (per note j): pk_j, keyset_id_j, amount_j, x_j

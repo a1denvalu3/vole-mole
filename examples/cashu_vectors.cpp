@@ -1,4 +1,4 @@
-// Deterministic Cashu NUT-XX test vector generator (Keyset V4: UOV R3 ov-Ip-pkc + Keccak-p[800, 12]
+// Deterministic Cashu NUT-501 test vector generator (Keyset V4: UOV R3 ov-Ip-pkc + Keccak-p[800, 12]
 // + FAEST-EM-128s v3 VOLE-in-the-Head, single-note and 2-note aggregated roundtrip).
 
 #include <vole_mole/cashu.hpp>
@@ -60,7 +60,7 @@ int main(int argc, char** argv) {
 
     // Deterministic 32-byte UOV ov-Ip-pkc secret key seed.
     uov::SecretKeyBytes sk_seed{};
-    const char* seed_label = "Cashu_NUT_XX_UOV_R3_TestSeed_v1!";
+    const char* seed_label = "Cashu_NUT501_UOV_R3_TestSeed_v1!";
     std::memcpy(sk_seed.data(), seed_label, sk_seed.size());
 
     const uov::SecretKey sk(sk_seed);

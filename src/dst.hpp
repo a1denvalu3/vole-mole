@@ -76,7 +76,7 @@ constexpr Dst POMFRIT_REFRESHER_DST = make_dst("pomf", pomfrit::VERSION, 'r', '0
 constexpr Dst POMFRIT_SEED_DST = make_dst("pomf", pomfrit::VERSION, 's', '0');      // Client's seed
 constexpr Dst POMFRIT_TARGET_DST = make_dst("pomf", pomfrit::VERSION, 'h', '0'); // H(pk, pi_1, msg)
 
-// Cashu NUT-XX
+// Cashu NUT-501
 constexpr Dst CASHU_COM_DST = make_dst("cash", cashu::VERSION, 'c', '0');
 constexpr Dst CASHU_TAG_DST = make_dst("cash", cashu::VERSION, 't', '0');
 constexpr Dst CASHU_COMBINE_DST = make_dst("cash", cashu::VERSION, 'l', '0');
