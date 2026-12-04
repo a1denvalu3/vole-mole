@@ -14,6 +14,11 @@ scheme and the VOLE-in-the-Head (VOLEitH) proof system from [FAEST][faest]:
    across presentations (aka spends) that the issuer updates without learning
    its value.
 
+4. **Cashu NUT-XX (`vole_mole::cashu` and `cashu_c.h`)**, a Cashu-specific
+   extension of PoMFRIT over NIST Round 3 UOV (`ov-Ip-pkc`), `Keccak-p[800, 12]`,
+   and `FAEST-EM-128s` v3 VOLE-in-the-Head supporting single-keyset amount
+   binding, NUT-08 blank outputs, and aggregated `k`-note proofs (`1 <= k <= 16`).
+
 > [!WARNING]
 > Experimental and not audited. Do not use in production. APIs and wire formats
 > will change as the specifications evolve.
@@ -74,6 +79,7 @@ The `examples/` folder includes additional examples:
 | [`ihat.cpp`](examples/ihat.cpp)                 | VOLE-IHAT issuance and redemption                     |
 | [`unbound_ihat.cpp`](examples/unbound_ihat.cpp) | VOLE-IHAT with late binding of the redemption context |
 | [`act.cpp`](examples/act.cpp)                   | VOLE-ACT issuance and spend                           |
+| [`cashu.cpp`](examples/cashu.cpp)               | Cashu NUT-XX single & aggregated blind signatures     |
 
 ## Benchmarks
 

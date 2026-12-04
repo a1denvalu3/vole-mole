@@ -7,6 +7,7 @@
 #define VOLE_MOLE_DST_HPP
 
 #include "vole_mole/act.hpp"
+#include "vole_mole/cashu.hpp"
 #include "vole_mole/ihat.hpp"
 #include "vole_mole/pomfrit.hpp"
 
@@ -75,6 +76,12 @@ constexpr Dst POMFRIT_REFRESHER_DST = make_dst("pomf", pomfrit::VERSION, 'r', '0
 constexpr Dst POMFRIT_SEED_DST = make_dst("pomf", pomfrit::VERSION, 's', '0');      // Client's seed
 constexpr Dst POMFRIT_TARGET_DST = make_dst("pomf", pomfrit::VERSION, 'h', '0'); // H(pk, pi_1, msg)
 
+// Cashu NUT-XX
+constexpr Dst CASHU_COM_DST = make_dst("cash", cashu::VERSION, 'c', '0');
+constexpr Dst CASHU_TAG_DST = make_dst("cash", cashu::VERSION, 't', '0');
+constexpr Dst CASHU_COMBINE_DST = make_dst("cash", cashu::VERSION, 'l', '0');
+constexpr Dst CASHU_PROOF_DST = make_dst("cash", cashu::VERSION, 'p', '0');
+
 constexpr bool dsts_are_distinct() {
     // Every DST must be distinct. Add new DSTs to this list.
     std::array all = {
@@ -85,6 +92,10 @@ constexpr bool dsts_are_distinct() {
         ACT_SPEND_PROOF_DST,
         ACT_SPEND_SEED_DST,
         ACT_TAG_DST,
+        CASHU_COM_DST,
+        CASHU_TAG_DST,
+        CASHU_COMBINE_DST,
+        CASHU_PROOF_DST,
         IHAT_COM_DST,
         IHAT_ISSUE_PROOF_DST,
         IHAT_ISSUE_SEED_DST,

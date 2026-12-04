@@ -51,6 +51,8 @@ vole_mole_src_inc = include_directories('src')
 
 vole_mole_lib = static_library('vole-mole',
   'src/act/act.cpp',
+  'src/cashu/cashu.cpp',
+  'src/cashu/cashu_c.cpp',
   'src/ihat/ihat.cpp',
   'src/keccak/keccak.cpp',
   'src/pomfrit/pomfrit.cpp',

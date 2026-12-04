@@ -8,6 +8,7 @@ if get_option('tests')
     ['act-issue', 'act/test_issue.cpp'],
     ['act-spend', 'act/test_spend.cpp'],
     ['act', 'act/test_act.cpp'],
+    ['cashu', 'cashu/test_cashu.cpp'],
     ['ihat-issue', 'ihat/test_issue.cpp'],
     ['unbound-ihat-issue', 'ihat/test_unbound_issue.cpp'],
     ['ihat-redeem', 'ihat/test_redeem.cpp'],
