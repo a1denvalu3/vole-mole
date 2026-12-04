@@ -23,6 +23,19 @@ scheme and the VOLE-in-the-Head (VOLEitH) proof system from [FAEST][faest]:
 > Experimental and not audited. Do not use in production. APIs and wire formats
 > will change as the specifications evolve.
 
+## Why a custom fork for Cashu?
+
+This branch (`cashu-nut-xx`) forks [Cloudflare Research's `vole-mole`](https://github.com/cloudflareresearch/vole-mole) to implement the post-quantum half of [Cashu NUT-XX (Keyset V4)](https://github.com/cashubtc/nuts/pull/501) on top of NIST PQC Round 3 UOV (`ov-Ip-pkc`: `N = 119`, `M = 45`, `46,591`-byte compressed public key) and `FAEST-EM-128s` v3.
+
+Upstream `vole-mole` provides all underlying cryptographic primitives (`pqov`, `Keccak-p[800, 12]`, and `faest-arch-opt` QuickSilver/VOLEitH), but its built-in `pomfrit`, `ihat`, and `act` protocols cannot be used directly for Cashu for four reasons:
+
+1. **Single-keyset public `(keyset_id, amount)` binding:** Upstream `pomfrit` signs an opaque client commitment without mint-chosen public metadata. Generating one `46.6 KB` UOV keypair per Cashu denomination (`1, 2, 4, ..., 2^63`) would inflate every keyset to ~3 MB. This fork adds a second in-circuit `Keccak-p[800, 12]` tag (`Tag(B_pq, keyset_id, amount)`) so a single keyset-level UOV keypair signs all denominations while enforcing exact keyset and amount binding inside the zero-knowledge relation.
+2. **Amount-independent commitments for NUT-08 and NUT-13:** Cashu wallets must commit to outputs before knowing change amounts (NUT-08 blank outputs) and re-derive blinding factors deterministically from a seed for wallet recovery (NUT-13 type `0x04`). Upstream `pomfrit` generates ephemeral randomness inside `issue_request` and folds `pk` into the blinding step. This fork exposes a deterministic `cashu::blind(x, r_pq)` independent of `amount` and `pk`, separated from `cashu::sign(sk, keyset_id, amount, B_pq)`.
+3. **Multi-note proof aggregation (`1 <= k <= 16`):** Cashu tokens and swaps routinely spend multiple notes at once, whereas upstream `vole-mole` proves only one credential per FAEST proof. This fork implements `CashuRelation<K>` (`K = 1..16`), sharing one FAEST-EM-128s v3 VOLE tree and one UOV linear-combination challenge across the whole batch (`2,696 + 6,413 * k` bytes: `9,109 B` for 1 note, `15,522 B` for 2 notes, `28,348 B` for 4 notes).
+4. **Deferred proving, deterministic vectors, and a C ABI:** Upstream `pomfrit::finalize_issue` consumes an in-memory `PendingIssue` state and builds the ZK proof immediately on issuance. Cashu wallets verify the mint's raw `119`-byte UOV preimage on receipt (`cashu::verify_issuance`), persist compact `~275`-byte notes locally, and defer `cashu::prove` until send or spend time. The fork also adds `cashu::prove_with_seed` for reproducible NUT-XX test vectors (`examples/cashu_vectors.cpp`) and a plain C ABI (`include/vole_mole/cashu_c.h`) for Rust, Python, Go, TypeScript, and WASM Cashu implementations.
+
+All upstream `vole-mole` primitives, NIST Round 3 UOV (`ov-Ip-pkc`) parameters, domain-separation checks, and existing tests remain intact.
+
 ## Build
 
 You need [Meson][meson] 1.4 or later, Ninja, Python 3, and Clang 21 or later or
@@ -99,8 +112,8 @@ Create `subprojects/vole-mole.wrap` in your project:
 
 ```ini
 [wrap-git]
-url = https://github.com/cloudflareresearch/vole-mole.git
-revision = <commit>
+url = https://github.com/a1denvalu3/vole-mole.git
+revision = <commit-on-cashu-nut-xx>
 depth = 1
 ```
 
