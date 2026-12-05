@@ -1,13 +1,13 @@
-// Deterministic Cashu NUT-501 test vector generator (Keyset V4: UOV R3 ov-Ip-pkc + Keccak-p[800, 12]
-// + FAEST-EM-128s v3 VOLE-in-the-Head, single-note and 2-note aggregated roundtrip).
+// Deterministic Cashu NUT-501 test vector generator (Keyset V4: UOV R3 ov-Ip-pkc,
+// Keccak-p[800, 12], and FAEST-EM-128s v3 VOLE-in-the-Head, single and 2-note roundtrip).
 
 #include <vole_mole/cashu.hpp>
 #include <vole_mole/cashu_c.h>
 #include <vole_mole/uov.hpp>
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
-#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
@@ -29,12 +29,22 @@ std::string to_hex(std::span<const uint8_t> bytes) {
 }
 
 std::vector<uint8_t> from_hex(const std::string& s) {
+    if (s.size() % 2 != 0) {
+        std::cerr << "Odd hex length: " << s.size() << "\n";
+        std::abort();
+    }
     std::vector<uint8_t> out(s.size() / 2);
     for (size_t i = 0; i < out.size(); ++i) {
         auto val = [](char c) -> uint8_t {
-            if (c >= '0' && c <= '9') return static_cast<uint8_t>(c - '0');
-            if (c >= 'a' && c <= 'f') return static_cast<uint8_t>(c - 'a' + 10);
-            if (c >= 'A' && c <= 'F') return static_cast<uint8_t>(c - 'A' + 10);
+            if (c >= '0' && c <= '9') {
+                return static_cast<uint8_t>(c - '0');
+            }
+            if (c >= 'a' && c <= 'f') {
+                return static_cast<uint8_t>(c - 'a' + 10);
+            }
+            if (c >= 'A' && c <= 'F') {
+                return static_cast<uint8_t>(c - 'A' + 10);
+            }
             std::abort();
         };
         out[i] = static_cast<uint8_t>((val(s[2 * i]) << 4) | val(s[2 * i + 1]));
@@ -166,6 +176,40 @@ int main(int argc, char** argv) {
         return EXIT_SUCCESS;
     }
 
-    std::cerr << "Usage: example_cashu_vectors --dump-pk | --roundtrip <kid> <x0> <r0> <x1> <r1>\n";
+    // Mode: --single <keyset_id_hex> <amount> <x_hex> <r_pq_hex>
+    if (argc == 6 && std::string(argv[1]) == "--single") {
+        const auto kid = arr_from_hex<cashu::KEYSET_ID_BYTES>(argv[2]);
+        const uint64_t amount = std::stoull(argv[3]);
+        const auto x = arr_from_hex<cashu::SECRET_BYTES>(argv[4]);
+        const auto r = arr_from_hex<cashu::BLINDING_BYTES>(argv[5]);
+
+        const auto b = cashu::blind(x, r);
+        const auto t = cashu::signing_target(kid, amount, b);
+        const auto s = cashu::sign(sk, kid, amount, b);
+        if (!cashu::verify_issuance(pk, kid, amount, b, s)) {
+            std::cerr << "Single issuance verify failed!\n";
+            return EXIT_FAILURE;
+        }
+        cashu::ProveSeed prove_seed{};
+        for (size_t i = 0; i < prove_seed.size(); ++i) {
+            prove_seed[i] = static_cast<uint8_t>(i);
+        }
+        const cashu::NoteWitness wit{&pk, kid, amount, x, r, s};
+        const cashu::NotePublic pub{&pk, kid, amount, x};
+        const auto proof = cashu::prove_with_seed(std::span(&wit, 1), prove_seed);
+        if (!cashu::verify(std::span(&pub, 1), proof)) {
+            std::cerr << "Single VOLE-in-the-Head verify failed!\n";
+            return EXIT_FAILURE;
+        }
+        std::cout << "b_pq=" << to_hex(b) << "\n";
+        std::cout << "t=" << to_hex(t) << "\n";
+        std::cout << "c_pq_blind=" << to_hex(s) << "\n";
+        std::cout << "proof_len=" << proof.size() << "\n";
+        std::cout << "proof=" << to_hex(proof) << "\n";
+        return EXIT_SUCCESS;
+    }
+
+    std::cerr << "Usage: example_cashu_vectors --dump-pk | --roundtrip <kid> <x0> <r0> <x1> <r1> | "
+                 "--single <kid> <amount> <x> <r>\n";
     return EXIT_FAILURE;
 }

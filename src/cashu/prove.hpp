@@ -5,7 +5,8 @@
 //   Witness  (per note j): r_pq_j, B_pq_j, s_j, intermediate Keccak states for Com and Tag
 //   Constraints (per note j):
 //     1. B_pq_j = Keccak-p[800, 12](CASHU_COM_DST || r_pq_j || x_j || 0^28)[0:32]
-//     2. t_j    = Keccak-p[800, 12](CASHU_TAG_DST || B_pq_j || keyset_id_j || u64_BE(amount_j) || 0^20)[0:45]
+//     2. t_j    = Keccak-p[800, 12](CASHU_TAG_DST || B_pq_j || keyset_id_j || u64_BE(amount_j)
+//                                   || 0^20)[0:45]
 //     3. P_{pk_j}(s_j) == t_j
 
 #ifndef VOLE_MOLE_CASHU_PROVE_HPP
@@ -34,6 +35,7 @@
 #include <cstdint>
 #include <span>
 #include <type_traits>
+#include <vector>
 
 namespace vole_mole::cashu::detail {
 
@@ -82,12 +84,15 @@ constexpr keccak::detail::InputMap make_tag_map(size_t base) {
     return map;
 }
 
-static_assert(keccak::detail::input_map_is_valid(make_com_map(0), NOTE_WIT_OFF_R, NOTE_WIT_OFF_BPQ));
-static_assert(keccak::detail::input_map_is_valid(make_tag_map(0), NOTE_WIT_OFF_BPQ, NOTE_WIT_OFF_S));
+static_assert(keccak::detail::input_map_is_valid(make_com_map(0), NOTE_WIT_OFF_R,
+                                                 NOTE_WIT_OFF_BPQ));
+static_assert(keccak::detail::input_map_is_valid(make_tag_map(0), NOTE_WIT_OFF_BPQ,
+                                                 NOTE_WIT_OFF_S));
 
-// Distinct OWF IDs for K = 1..MAX_BATCH_NOTES (0x61..0x70).
+// Distinct OWF IDs for K = 1..MAX_BATCH_NOTES (0x81..0x90), disjoint from upstream (0x49..0x72).
 constexpr faest::owf cashu_owf(size_t k) {
-    return static_cast<faest::owf>(((0x60u + k) << 8) | 0b10'0000 /* owf_flag_witness_bits_check */);
+    return static_cast<faest::owf>(((0x80u + k) << 8) |
+                                   0b10'0000 /* owf_flag_witness_bits_check */);
 }
 
 static_assert(faest::is_owf_with_witness_bits_check(cashu_owf(1)));
@@ -102,7 +107,7 @@ static_assert(!faest::is_owf_with_aes_em(cashu_owf(1)));
 #define VOLE_MOLE_CASHU_OWF_CONSTANTS(K)                                                           \
     template <>                                                                                    \
     struct faest::OWF_CONSTANTS<faest::secpar::s128, vole_mole::cashu::detail::cashu_owf(K)> {     \
-        constexpr static size_t WITNESS_BITS = (K) * vole_mole::cashu::detail::NOTE_WITNESS_BITS;  \
+        constexpr static size_t WITNESS_BITS = vole_mole::cashu::detail::NOTE_WITNESS_BITS * (K);  \
         constexpr static size_t QS_DEGREE = vole_mole::cashu::detail::CASHU_QS_DEGREE;             \
         constexpr static bool REUSE_CRT_WITNESS = true;                                            \
         constexpr static bool valid = true;                                                        \
@@ -199,7 +204,8 @@ template <size_t K> struct CashuRelation {
 
             // 1. B_pq = Com(x, r_pq)
             const auto com_out = keccak::detail::qs_keccak(
-                qs, keccak::detail::qs_input(qs, encode_com_state(n.secret, {}), make_com_map(base)),
+                qs,
+                keccak::detail::qs_input(qs, encode_com_state(n.secret, {}), make_com_map(base)),
                 base + NOTE_WIT_OFF_COM_STATES, 8 * COMMITMENT_BYTES);
             for (size_t i = 0; i < 8 * COMMITMENT_BYTES; ++i) {
                 const bit_1 b_i = qs->get_witness_bit(8 * (base + NOTE_WIT_OFF_BPQ) + i);
@@ -229,7 +235,8 @@ template <size_t K> struct CashuRelation {
 };
 
 template <size_t K>
-std::array<uint8_t, K * NOTE_WITNESS_BYTES> encode_batch_witness(std::span<const NoteWitness> notes) {
+std::array<uint8_t, K * NOTE_WITNESS_BYTES>
+encode_batch_witness(std::span<const NoteWitness> notes) {
     std::array<uint8_t, K * NOTE_WITNESS_BYTES> w{};
     for (size_t j = 0; j < K; ++j) {
         const NoteWitness& n = notes[j];
@@ -249,21 +256,25 @@ std::array<uint8_t, K * NOTE_WITNESS_BYTES> encode_batch_witness(std::span<const
 
         using keccak::detail::COMMITTED_STATES_BYTES;
         using keccak::detail::encode_committed_states;
-        encode_committed_states(
-            std::span(w).subspan(base + NOTE_WIT_OFF_COM_STATES).template first<COMMITTED_STATES_BYTES>(),
-            com_in);
-        encode_committed_states(
-            std::span(w).subspan(base + NOTE_WIT_OFF_TAG_STATES).template first<COMMITTED_STATES_BYTES>(),
-            encode_tag_state(b_pq, n.keyset_id, n.amount));
+        encode_committed_states(std::span(w)
+                                    .subspan(base + NOTE_WIT_OFF_COM_STATES)
+                                    .template first<COMMITTED_STATES_BYTES>(),
+                                com_in);
+        encode_committed_states(std::span(w)
+                                    .subspan(base + NOTE_WIT_OFF_TAG_STATES)
+                                    .template first<COMMITTED_STATES_BYTES>(),
+                                encode_tag_state(b_pq, n.keyset_id, n.amount));
     }
     return w;
 }
 
 template <size_t K>
 std::vector<uint8_t> prove_batch(std::span<const NoteWitness> notes, const ProveSeed& rho) {
+    static_assert(PROOF_BYTES<CashuRelation<K>> == 2696 + 6413 * K);
     typename CashuRelation<K>::instance inst{};
     for (size_t j = 0; j < K; ++j) {
-        inst.notes[j] = NotePublic{notes[j].pk, notes[j].keyset_id, notes[j].amount, notes[j].secret};
+        inst.notes[j] =
+            NotePublic{notes[j].pk, notes[j].keyset_id, notes[j].amount, notes[j].secret};
     }
     const auto witness = encode_batch_witness<K>(notes);
     std::vector<uint8_t> proof(PROOF_BYTES<CashuRelation<K>>);
@@ -274,6 +285,7 @@ std::vector<uint8_t> prove_batch(std::span<const NoteWitness> notes, const Prove
 
 template <size_t K>
 bool verify_batch(std::span<const NotePublic> notes, std::span<const uint8_t> proof) {
+    static_assert(PROOF_BYTES<CashuRelation<K>> == 2696 + 6413 * K);
     if (proof.size() != PROOF_BYTES<CashuRelation<K>>) {
         return false;
     }

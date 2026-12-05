@@ -6,6 +6,7 @@
 
 #include "cashu/commit.hpp"
 #include "cashu/prove.hpp"
+#include "voleith.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -21,9 +22,9 @@ namespace {
 
 template <size_t... Is> size_t proof_bytes_dispatch(size_t num_notes, std::index_sequence<Is...>) {
     size_t result = 0;
-    ((num_notes == Is + 1 ? (result = vole_mole::detail::PROOF_BYTES<detail::CashuRelation<Is + 1>>,
-                             true)
-                          : false) ||
+    ((num_notes == Is + 1
+          ? (result = vole_mole::detail::PROOF_BYTES<detail::CashuRelation<Is + 1>>, true)
+          : false) ||
      ...);
     return result;
 }
@@ -87,6 +88,10 @@ std::vector<uint8_t> prove_with_seed(std::span<const NoteWitness> notes, const P
     for (const NoteWitness& n : notes) {
         if (n.pk == nullptr) {
             throw std::invalid_argument("cashu::prove: null public key");
+        }
+        const Commitment b_pq = blind(n.secret, n.r_pq);
+        if (!verify_issuance(*n.pk, n.keyset_id, n.amount, b_pq, n.blind_sig)) {
+            throw std::invalid_argument("cashu::prove: invalid blind signature witness");
         }
     }
     return prove_dispatch(notes, rho, std::make_index_sequence<MAX_BATCH_NOTES>{});

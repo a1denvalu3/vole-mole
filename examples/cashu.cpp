@@ -5,9 +5,12 @@
 #include <vole_mole/uov.hpp>
 
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <iostream>
+#include <ratio>
+#include <span>
 #include <vector>
 
 int main() {

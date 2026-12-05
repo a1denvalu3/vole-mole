@@ -16,11 +16,11 @@ namespace vole_mole::cashu {
 
 constexpr uint8_t VERSION = 0;
 
-constexpr size_t SECRET_BYTES = 33;     // 33-byte compressed secp256k1 Nutroot secret x
-constexpr size_t KEYSET_ID_BYTES = 33;  // 33-byte Keyset V4 ID (leading byte 0x03)
-constexpr size_t BLINDING_BYTES = 32;   // 32-byte r_pq (NUT-13 derivation type 0x04)
-constexpr size_t COMMITMENT_BYTES = 32; // 32-byte blinded commitment B_pq
-constexpr size_t TARGET_BYTES = uov::M; // 45-byte UOV signing target t
+constexpr size_t SECRET_BYTES = 33;        // 33-byte compressed secp256k1 Nutroot secret x
+constexpr size_t KEYSET_ID_BYTES = 33;     // 33-byte Keyset V4 ID (leading byte 0x03)
+constexpr size_t BLINDING_BYTES = 32;      // 32-byte r_pq (NUT-13 derivation type 0x04)
+constexpr size_t COMMITMENT_BYTES = 32;    // 32-byte blinded commitment B_pq
+constexpr size_t TARGET_BYTES = uov::M;    // 45-byte UOV signing target t
 constexpr size_t BLIND_SIG_BYTES = uov::N; // 119-byte raw UOV blind signature C_pq_
 constexpr size_t PROVE_SEED_BYTES = 16;    // 16-byte prover randomness seed
 constexpr size_t MAX_BATCH_NOTES = 16;     // max notes per aggregated FAEST proof

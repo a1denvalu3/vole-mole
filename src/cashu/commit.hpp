@@ -44,7 +44,8 @@ inline Kp800State encode_com_state(const Secret& x, const BlindingFactor& r_pq) 
 }
 
 // Signing-target state layout (100 bytes total):
-//   "cash" || 0x00 || "t0" (7 B) || B_pq (32 B) || keyset_id (33 B) || u64_BE(amount) (8 B) || 0^20
+//   "cash" || 0x00 || "t0" (7 B) || B_pq (32 B) || keyset_id (33 B) || u64_BE(amount) (8 B)
+//   || 0^20 (20 B)
 constexpr size_t TAG_OFF_BPQ = DST_BYTES;
 constexpr size_t TAG_OFF_ID = TAG_OFF_BPQ + COMMITMENT_BYTES;
 constexpr size_t TAG_OFF_AMOUNT = TAG_OFF_ID + KEYSET_ID_BYTES;
