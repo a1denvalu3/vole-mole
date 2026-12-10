@@ -7,3 +7,5 @@
 !/subprojects/google-benchmark.wrap
 !/subprojects/pqov.wrap
 !/subprojects/packagefiles/
+
+/target/

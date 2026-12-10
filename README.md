@@ -127,6 +127,43 @@ vole_mole_dep = subproject('vole-mole',
 ).get_variable('vole_mole_dep')
 ```
 
+## Rust bindings for Cashu
+
+The `vole-mole-cashu` crate at the repository root exposes the PQ operations in
+`cashu_c.h`. Add it from the CDK crate that will call it, for example from
+`crates/cashu`:
+
+```sh
+cargo add --optional --path /path/to/vole-mole
+```
+
+For a shared build, use `cargo add --optional --git https://github.com/a1denvalu3/vole-mole --rev <commit-with-bindings> vole-mole-cashu`.
+Enable the optional dependency on native targets when implementing NUT-501.
+CDK supplies decoded wire fields, checks the keyset and denomination, and verifies
+the classical BLS signature as part of hybrid verification.
+
+Cache a `SecretKey` per mint keyset and a `PublicKey` per authenticated `pq_key`.
+The wallet calls `blind` before issuance, checks the mint's response with
+`PublicKey::verify_issuance`, and retains the witness until it calls `prove`.
+A receiver calls `verify` with the signed amounts, keyset IDs and secrets in
+batch order. Both verification methods return `Ok(false)` for rejected signatures
+or proofs and `Err` for API failures. The tests reproduce the proposal's
+[issuance and proof vectors](https://github.com/a1denvalu3/nuts/blob/d02e99ae8e739153f76c4dd0ddeae85f48803cc2/tests/501-tests.md).
+
+Build with Rust 1.85 or later, the native toolchain listed above, Git, and a
+`libclang` shared library for header generation. Set `LIBCLANG_PATH` if that
+library is outside the system search path. Cargo runs Meson and links a static
+archive. The first build fetches the pinned native subprojects. Downloaded
+sources and build products live in Cargo's target directory.
+
+The build currently supports native x86-64 and AArch64 Linux and macOS targets.
+The x86-64 backend uses `-march=native` and requires AVX2, AES and carry-less
+multiplication, so the deployment CPU must support the build CPU's instructions.
+AArch64 requires ARMv8.2-A with crypto extensions. WASM and cross-compilation
+require additional backend or toolchain work.
+
+Run `cargo test --locked` in this repository to execute the binding tests.
+
 ## Security considerations
 
 This code has not been audited.

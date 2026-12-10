@@ -60,6 +60,7 @@ vole_mole_lib = static_library('vole-mole',
   'src/uov/uov.cpp',
   include_directories : [vole_mole_inc, vole_mole_src_inc],
   dependencies : [faest_dep, randomness_dep, pqov_dep],
+  install : get_option('bundle_static'),
 )
 
 vole_mole_dep = declare_dependency(

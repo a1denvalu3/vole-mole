@@ -59,6 +59,14 @@ jobs:
       - name: Test
         run: meson test -C build --print-errorlogs
 
+      - name: Test Rust Cashu bindings
+        if: ${{ !matrix.sanitize }}
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then
+            export LIBCLANG_PATH="$(brew --prefix llvm@22)/lib"
+          fi
+          cargo test --locked
+
   lint:
     runs-on: ubuntu-latest
     steps:

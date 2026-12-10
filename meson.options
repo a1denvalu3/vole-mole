@@ -4,3 +4,5 @@ option('benchmarks', type : 'boolean', value : true,
   description : 'Build the benchmarks (requires Google Benchmark)')
 option('examples', type : 'boolean', value : true,
   description : 'Build the examples')
+option('bundle_static', type : 'boolean', value : false,
+  description : 'Bundle native dependencies in an installable static archive for FFI consumers')
