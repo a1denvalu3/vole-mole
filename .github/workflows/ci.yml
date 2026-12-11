@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, cashu-nut-501]
   pull_request:
 
 permissions:
