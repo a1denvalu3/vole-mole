@@ -16,9 +16,13 @@ project('vole-mole', ['c', 'cpp'],
 # translation unit that includes them must be compiled for the same ISA.
 cpu_family = host_machine.cpu_family()
 if cpu_family == 'aarch64'
-  arch_args = ['-march=armv8.2-a+crypto']
+  arch_args = ['-march=armv8-a+crypto']
 elif cpu_family == 'x86_64'
-  arch_args = ['-march=native']
+  if meson.is_cross_build()
+    arch_args = ['-mavx2', '-maes', '-mpclmul', '-mbmi']
+  else
+    arch_args = ['-march=native']
+  endif
 else
   error('Unsupported CPU family: ' + cpu_family)
 endif

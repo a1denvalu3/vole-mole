@@ -1,0 +1,224 @@
+Support mobile AArch64 and cross-compilation builds
+
+- Do not pass -mtune=native or -march=native when cross-compiling, which Clang
+  rejects for cross-targets (e.g. x86_64 host targeting Android/iOS arm64).
+- Relax the AArch64 baseline from -march=armv8.2-a+crypto to
+  -march=armv8-a+crypto (faest-arch-opt only requires ARMv8.0 AES + PMULL).
+- Only build the standalone print_parameters executable when not built as a
+  subproject.
+- Guard C++23 [[assume(...)]] with __has_cpp_attribute(assume) for Clang 18
+  (Android NDK r27).
+- Use posix_memalign() instead of C11 aligned_alloc() on POSIX platforms so
+  Android API 21-27 and iOS < 13 are supported.
+
+diff --git a/meson.build b/meson.build
+index 11360f9..0ee30bc 100644
+--- a/meson.build
++++ b/meson.build
+@@ -14,10 +14,19 @@ project('faest', ['c', 'cpp'],
+ cpu_family = host_machine.cpu_family()
+ if cpu_family == 'aarch64'
+   arch = 'aarch64'
+-  add_project_arguments('-march=armv8.2-a+crypto', '-mtune=native', language : ['c', 'cpp'])
++  arch_args = ['-march=armv8-a+crypto']
++  if not meson.is_cross_build()
++    arch_args += ['-mtune=native']
++  endif
++  add_project_arguments(arch_args, language : ['c', 'cpp'])
+ elif cpu_family == 'x86_64'
+   arch = 'avx2'
+-  add_project_arguments('-march=native', '-mtune=native', language : ['c', 'cpp'])
++  if meson.is_cross_build()
++    arch_args = ['-mavx2', '-maes', '-mpclmul', '-mbmi']
++  else
++    arch_args = ['-march=native', '-mtune=native']
++  endif
++  add_project_arguments(arch_args, language : ['c', 'cpp'])
+ else
+   error('Unsupported CPU family: ' + cpu_family)
+ endif
+@@ -124,13 +133,13 @@ faest_dep = declare_dependency(
+   sources : crt_headers,
+ )
+ 
+-print_parameters = executable('print_parameters',
+-  ['print_parameters.cpp'] + crt_headers,
+-  include_directories : faest_include_dirs,
+-)
+-
+-# Only build the (slow to compile) tests and benchmarks when built standalone.
++# Only build the standalone helper executable, tests, and benchmarks when built standalone.
+ if not meson.is_subproject()
++  print_parameters = executable('print_parameters',
++    ['print_parameters.cpp'] + crt_headers,
++    include_directories : faest_include_dirs,
++  )
++
+   subdir('test')
+ endif
+ 
+diff --git a/subprojects/packagefiles/xkcp/meson.build b/subprojects/packagefiles/xkcp/meson.build
+index 7045b31..d0816f3 100644
+--- a/subprojects/packagefiles/xkcp/meson.build
++++ b/subprojects/packagefiles/xkcp/meson.build
+@@ -37,7 +37,11 @@ keccak_avx2_sources = [
+ if host_machine.cpu_family() == 'x86_64'
+   # The AVX2 code needs these. faest-arch-opt can't set them for us with add_global_arguments()
+   # when it is itself a subproject, so set them here, as faest-arch-opt does for itself.
+-  add_project_arguments('-march=native', '-mtune=native', language : 'c')
++  if meson.is_cross_build()
++    add_project_arguments('-mavx2', language : 'c')
++  else
++    add_project_arguments('-march=native', '-mtune=native', language : 'c')
++  endif
+   keccak_include_dirs += keccak_avx2_include_dirs
+   keccak_sources += keccak_avx2_sources
+ elif host_machine.cpu_family() == 'aarch64'
+diff --git a/util.hpp b/util.hpp
+index a7a8a6c..0bed442 100644
+--- a/util.hpp
++++ b/util.hpp
+@@ -5,8 +5,12 @@
+ #include <cassert>
+ #include <cstddef>
+ #include <cstdint>
+-#include <limits>
++#include <cstdlib>
+ #include <cstring>
++#include <limits>
++#if defined(__unix__) || defined(__APPLE__)
++#include <stdlib.h>
++#endif
+ 
+ namespace faest
+ {
+@@ -30,10 +34,32 @@ namespace faest
+ 
+ #ifndef NDEBUG
+ #define FAEST_ASSERT(x) assert(x)
++#elif defined(__has_cpp_attribute)
++#if __has_cpp_attribute(assume)
++#define FAEST_ASSERT(x) [[assume(x)]]
++#else
++#define FAEST_ASSERT(x) ((void)0)
++#endif
+ #else
+ #define FAEST_ASSERT(x) [[assume(x)]]
+ #endif
+ 
++inline void* aligned_alloc_bytes(size_t alignment, size_t size)
++{
++#if defined(__unix__) || defined(__APPLE__)
++    // posix_memalign() is available since Android API 17 and iOS 3.0, whereas C11
++    // aligned_alloc() requires Android API 28+ and iOS 13+.
++    if (alignment < sizeof(void*))
++        alignment = sizeof(void*);
++    void* ptr = nullptr;
++    if (posix_memalign(&ptr, alignment, size) != 0)
++        return nullptr;
++    return ptr;
++#else
++    return std::aligned_alloc(alignment, size);
++#endif
++}
++
+ inline unsigned int count_trailing_zeros(uint64_t x)
+ {
+ #if defined(__GNUC__) || defined(__clang__)
+diff --git a/vector_com.inc b/vector_com.inc
+index db73bfc..27d1bdc 100644
+--- a/vector_com.inc
++++ b/vector_com.inc
+@@ -431,7 +431,7 @@ bool ggm_forest_bavc<S, TAU, DELTA_BITS, TREE_PRG, LEAF_HASH, VOLE_WIDTH_SHIFT>:
+     constexpr size_t MAX_CHUNK_SIZE = std::max(TREE_CHUNK_SIZE, LEAF_CHUNK_SIZE);
+     constexpr size_t MAX_CHUNK_SIZE_SHIFT = std::max(TREE_CHUNK_SIZE_SHIFT, LEAF_CHUNK_SIZE_SHIFT);
+ 
+-    block_secpar<S>* verifier_subtrees = reinterpret_cast<block_secpar<S>*>(aligned_alloc(
++    block_secpar<S>* verifier_subtrees = reinterpret_cast<block_secpar<S>*>(aligned_alloc_bytes(
+         alignof(block_secpar<S>),
+         TREES_IN_FOREST<TAU, DELTA_BITS>(true) * ((1 << VC::MAX_K) - 1) * sizeof(block_secpar<S>)));
+ 
+@@ -865,7 +865,7 @@ bool one_tree_bavc<S, TAU, DELTA_BITS, TREE_PRG, LEAF_HASH, VOLE_WIDTH_SHIFT,
+     constexpr size_t LEAF_CHUNK_SIZE = leaf_hash_t::PREFERRED_WIDTH;
+ 
+     block_secpar<S>* tree = reinterpret_cast<block_secpar<S>*>(
+-        aligned_alloc(alignof(block_secpar<S>), COMMIT_NODES * sizeof(block_secpar<S>)));
++        aligned_alloc_bytes(alignof(block_secpar<S>), COMMIT_NODES * sizeof(block_secpar<S>)));
+ 
+     size_t delta_parsed[TAU]; // parse delta
+ 
+diff --git a/vole_commit.hpp b/vole_commit.hpp
+index 42d4d20..83c5802 100644
+--- a/vole_commit.hpp
++++ b/vole_commit.hpp
+@@ -114,38 +114,38 @@ template <typename P, bool VERIFIER> struct vole_commit_data
+ 
+         if constexpr (!VERIFIER)
+         {
+-            data.forest_ = reinterpret_cast<block_secpar<S>*>(aligned_alloc(
++            data.forest_ = reinterpret_cast<block_secpar<S>*>(aligned_alloc_bytes(
+                 alignof(block_secpar<S>), P::bavc_t::COMMIT_NODES * sizeof(block_secpar<S>)));
+             if (!data.forest_)
+                 return ERROR;
+-            data.hashed_leaves_ = reinterpret_cast<unsigned char*>(aligned_alloc(
++            data.hashed_leaves_ = reinterpret_cast<unsigned char*>(aligned_alloc_bytes(
+                 alignof(block_2secpar<S>), P::bavc_t::COMMIT_LEAVES * P::leaf_hash_t::hash_len));
+             if (!data.hashed_leaves_)
+                 return ERROR;
+             data.u_ = reinterpret_cast<vole_block*>(
+-                aligned_alloc(alignof(vole_block), CP::VOLE_COL_BLOCKS * sizeof(vole_block)));
++                aligned_alloc_bytes(alignof(vole_block), CP::VOLE_COL_BLOCKS * sizeof(vole_block)));
+             if (!data.u_)
+                 return ERROR;
+             if constexpr (P::use_crt_vole_masks)
+             {
+-                data.u_mask_ = reinterpret_cast<block_secpar<S>*>(aligned_alloc(
++                data.u_mask_ = reinterpret_cast<block_secpar<S>*>(aligned_alloc_bytes(
+                     alignof(block_secpar<S>), CP::CRT_NUM_MASK * sizeof(block_secpar<S>)));
+                 if (!data.u_mask_)
+                     return ERROR;
+             }
+         }
+-        data.vq_columns_ = reinterpret_cast<vole_block*>(aligned_alloc(
++        data.vq_columns_ = reinterpret_cast<vole_block*>(aligned_alloc_bytes(
+             alignof(vole_block), P::secpar_bits * CP::VOLE_COL_BLOCKS * sizeof(vole_block)));
+         if (!data.vq_columns_)
+             return ERROR;
+         // XXX: QUICKSILVER_ROWS_PADDED or VOLE_ROWS_PADDED ?
+-        data.vq_ = reinterpret_cast<block_secpar<S>*>(aligned_alloc(
++        data.vq_ = reinterpret_cast<block_secpar<S>*>(aligned_alloc_bytes(
+             alignof(block_secpar<S>), CP::VOLE_ROWS_PADDED * sizeof(block_secpar<S>)));
+         if (!data.vq_)
+             return ERROR;
+         if constexpr (P::use_crt_vole_masks)
+         {
+-            data.vq_mask_ = reinterpret_cast<block_secpar<S>*>(aligned_alloc(
++            data.vq_mask_ = reinterpret_cast<block_secpar<S>*>(aligned_alloc_bytes(
+                 alignof(block_secpar<S>), CP::CRT_NUM_MASK * sizeof(block_secpar<S>)));
+             if (!data.vq_mask_)
+                 return ERROR;
+diff --git a/vole_commit.inc b/vole_commit.inc
+index e7d805a..a17d257 100644
+--- a/vole_commit.inc
++++ b/vole_commit.inc
+@@ -92,7 +92,7 @@ void vole_commit_impl(block_secpar<P::secpar_v> seed, block128 iv,
+     FAEST_ASSERT((CP::VOLE_EXTRA_BYTES > 0) || (u_extra == nullptr));
+     FAEST_ASSERT((u_extra != nullptr) || (CP::VOLE_EXTRA_BYTES == 0));
+ 
+-    block_secpar<P::secpar_v>* leaves = reinterpret_cast<block_secpar<P::secpar_v>*>(aligned_alloc(
++    block_secpar<P::secpar_v>* leaves = reinterpret_cast<block_secpar<P::secpar_v>*>(aligned_alloc_bytes(
+         alignof(block_secpar<S>), P::bavc_t::COMMIT_LEAVES * sizeof(block_secpar<S>)));
+     P::bavc_t::commit(seed, iv, forest, leaves, hashed_leaves);
+ 
+@@ -143,9 +143,9 @@ bool vole_reconstruct_impl(block128 iv, vole_block* __restrict__ q, const uint8_
+     using VC = P::CONSTS::VEC_COM;
+     constexpr auto S = P::secpar_v;
+ 
+-    block_secpar<S>* leaves = reinterpret_cast<block_secpar<S>*>(aligned_alloc(
++    block_secpar<S>* leaves = reinterpret_cast<block_secpar<S>*>(aligned_alloc_bytes(
+         alignof(block_secpar<S>), P::bavc_t::COMMIT_LEAVES * sizeof(block_secpar<S>)));
+-    unsigned char* hashed_leaves = reinterpret_cast<unsigned char*>(aligned_alloc(
++    unsigned char* hashed_leaves = reinterpret_cast<unsigned char*>(aligned_alloc_bytes(
+         alignof(block_2secpar<S>), P::bavc_t::COMMIT_LEAVES * P::leaf_hash_t::hash_len));
+ 
+     if (!P::bavc_t::verify(iv, opening, delta_bytes, leaves, hashed_leaves))

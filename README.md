@@ -25,7 +25,7 @@ scheme and the VOLE-in-the-Head (VOLEitH) proof system from [FAEST][faest]:
 
 ## Why a custom fork for Cashu?
 
-This branch (`cashu-nut-501`) forks [Cloudflare Research's `vole-mole`](https://github.com/cloudflareresearch/vole-mole) to implement the post-quantum half of [Cashu NUT-501 (Keyset V4)](https://github.com/cashubtc/nuts/pull/501) on top of NIST PQC Round 3 UOV (`ov-Ip-pkc`: `N = 119`, `M = 45`, `46,591`-byte compressed public key) and `FAEST-EM-128s` v3.
+This fork of [Cloudflare Research's `vole-mole`](https://github.com/cloudflareresearch/vole-mole) implements the post-quantum half of [Cashu NUT-501 (Keyset V4)](https://github.com/cashubtc/nuts/pull/501) on top of NIST PQC Round 3 UOV (`ov-Ip-pkc`: `N = 119`, `M = 45`, `46,591`-byte compressed public key) and `FAEST-EM-128s` v3.
 
 Upstream `vole-mole` provides all underlying cryptographic primitives (`pqov`, `Keccak-p[800, 12]`, and `faest-arch-opt` QuickSilver/VOLEitH), but its built-in `pomfrit`, `ihat`, and `act` protocols cannot be used directly for Cashu for four reasons:
 
@@ -113,7 +113,7 @@ Create `subprojects/vole-mole.wrap` in your project:
 ```ini
 [wrap-git]
 url = https://github.com/a1denvalu3/vole-mole.git
-revision = <commit-on-cashu-nut-501>
+revision = <commit>
 depth = 1
 ```
 
@@ -156,11 +156,32 @@ library is outside the system search path. Cargo runs Meson and links a static
 archive. The first build fetches the pinned native subprojects. Downloaded
 sources and build products live in Cargo's target directory.
 
-The build currently supports native x86-64 and AArch64 Linux and macOS targets.
-The x86-64 backend uses `-march=native` and requires AVX2, AES and carry-less
-multiplication, so the deployment CPU must support the build CPU's instructions.
-AArch64 requires ARMv8.2-A with crypto extensions. WASM and cross-compilation
-require additional backend or toolchain work.
+The build supports native and cross-compiled x86-64 and AArch64 targets on
+Linux, macOS, Android (`aarch64-linux-android`, API 21+), and iOS
+(`aarch64-apple-ios`, `aarch64-apple-ios-sim`). The x86-64 backend requires
+AVX2, AES-NI, PCLMULQDQ, and BMI1 (native builds use `-march=native`). AArch64
+requires ARMv8-A with cryptographic extensions (`-march=armv8-a+crypto`: AES and
+64-bit PMULL). 32-bit ARM (`armeabi-v7a`) and WASM are not supported.
+
+For Android cross-compilation via Cargo, set `ANDROID_NDK_HOME` (or use
+`cargo-ndk`, which sets `CC_aarch64_linux_android` automatically) and optionally
+`ANDROID_API_LEVEL` (default `21`) or `ANDROID_CXX_STDLIB` (`c++_static` by
+default, or `c++_shared`):
+
+```sh
+ANDROID_NDK_HOME=/path/to/android-ndk cargo build --target aarch64-linux-android
+```
+
+For iOS cross-compilation on macOS, `rust/build.rs` discovers the Xcode SDK via
+`xcrun` (override with `IPHONEOS_DEPLOYMENT_TARGET`, `SDKROOT`, or
+`CC_aarch64_apple_ios` / `CXX_aarch64_apple_ios`):
+
+```sh
+cargo build --target aarch64-apple-ios
+```
+
+You can also pass a custom Meson cross-file via `MESON_CROSS_FILE` or
+`MESON_CROSS_FILE_<target>`.
 
 Run `cargo test --locked` in this repository to execute the binding tests.
 

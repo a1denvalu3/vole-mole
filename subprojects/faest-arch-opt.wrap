@@ -8,7 +8,8 @@ diff_files =
   faest-arch-opt/0002-Allow-up-to-32-CRT-VOLE-masks.patch,
   faest-arch-opt/0003-Add-faster-Keccak-x4-backends-for-aarch64.patch,
   faest-arch-opt/0004-Faster-poly2d-product-for-128-bit-coefficients.patch,
-  faest-arch-opt/0005-Use-separate-VOLE-rows-for-the-CRT-VOLE-masks-unless-REUSE_CRT_WITNESS.patch
+  faest-arch-opt/0005-Use-separate-VOLE-rows-for-the-CRT-VOLE-masks-unless-REUSE_CRT_WITNESS.patch,
+  faest-arch-opt/0006-Support-mobile-aarch64-cross-compilation.patch
 
 [provide]
 faest = faest_dep
